@@ -51,7 +51,8 @@ class TestSwitch:
             npu.switch_oid,
             ["SAI_SWITCH_ATTR_NUMBER_OF_ACTIVE_PORTS"],
         ).uint32()
-        assert active_ports > 1
+        if active_ports <= 1:
+            pytest.skip("Multi-attribute buffer overflow test requires more than one active port")
 
         status, _ = npu.get(
             npu.switch_oid,
