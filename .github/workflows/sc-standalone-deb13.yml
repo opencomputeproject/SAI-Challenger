@@ -93,6 +93,8 @@ jobs:
       run: ./exec.sh --no-tty pytest --testbed=saivs_standalone -v api/
     - name: Run dynamic port breakout tests
       run: ./exec.sh --no-tty pytest --testbed=saivs_standalone -v test_port.py -k "Ethernet1-"
+    - name: Run OCS tests
+      run: ./exec.sh --no-tty pytest --testbed=saivs_standalone -v test_ocs.py
 
     - name: Start SAI-C in standalone mode with SAI ZMQ
       run: ./run.sh -i standalone -s zmq -o deb13

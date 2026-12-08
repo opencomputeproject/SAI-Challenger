@@ -523,6 +523,10 @@ class Sai():
 
         assert status == "SAI_STATUS_SUCCESS", f"Operation failed due to {status}"
 
+    def str_to_u8list(self, value):
+        encoded = value.encode("ascii")
+        return f"{len(encoded)}:{','.join(str(byte) for byte in encoded)}"
+
     def make_list(self, length, elem):
         return "{}:".format(length) + (elem + ",") * (length - 1) + elem
 
