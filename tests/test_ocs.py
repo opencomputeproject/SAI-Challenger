@@ -1,12 +1,5 @@
-
 import pytest
-
 from saichallenger.common.sai_data import SaiObjType
-
-
-def encode_u8_list(value):
-    encoded = value.encode("ascii")
-    return f"{len(encoded)}:{','.join(str(byte) for byte in encoded)}"
 
 
 OCS_PORTS = [
@@ -18,38 +11,26 @@ OCS_PORTS = [
     ("3B", "SAI_OCS_PORT_OVERRIDE_STATE_NORMAL"),
 ]
 
-
 OCS_PORT_ATTRIBUTES = [
-    (
-        "SAI_OCS_PORT_ATTR_OVERRIDE_STATE",
-        "SAI_OCS_PORT_OVERRIDE_STATE_NORMAL",
-    ),
-    (
-        "SAI_OCS_PORT_ATTR_OVERRIDE_STATE",
-        "SAI_OCS_PORT_OVERRIDE_STATE_FORCE_BLOCKED",
-    ),
+    ("SAI_OCS_PORT_ATTR_OVERRIDE_STATE", "SAI_OCS_PORT_OVERRIDE_STATE_NORMAL"),
+    ("SAI_OCS_PORT_ATTR_OVERRIDE_STATE", "SAI_OCS_PORT_OVERRIDE_STATE_FORCE_BLOCKED")
 ]
-
 
 @pytest.fixture(scope="module")
 def created_ocs_ports(npu):
     ports = {}
-
     for name, state in OCS_PORTS:
         oid = npu.create(
             SaiObjType.OCS_PORT,
             [
-                "SAI_OCS_PORT_ATTR_NAME", encode_u8_list(name),
+                "SAI_OCS_PORT_ATTR_NAME", npu.str_to_u8list(name),
                 "SAI_OCS_PORT_ATTR_OVERRIDE_STATE", state,
             ],
         )
-
         assert oid != "oid:0x0", f"Failed to create OCS port {name}"
-
         ports[name] = oid
 
     return ports
-
 
 class TestOcsPort:
 
@@ -63,11 +44,8 @@ class TestOcsPort:
     )
     def test_ocs_port_attr(self, npu, created_ocs_ports, attr, value):
         for name, oid in created_ocs_ports.items():
-
             npu.set(oid, [attr, value])
-
             result = npu.get(oid, [attr])
-
             assert result.value() == value
 
     def test_ocs_port_oper_status_default_blocked(self, npu, created_ocs_ports):
@@ -156,7 +134,6 @@ class TestOcsPortCrossConnect:
                 "SAI_OCS_CROSS_CONNECT_ATTR_B_SIDE_PORT_ID", oid_1b,
             ],
         )
-
         assert xc_oid != "oid:0x0", f"Failed to create OCS cross connect {oid_1a}-{oid_1b}"
 
         status, _ = npu.create(
@@ -167,7 +144,6 @@ class TestOcsPortCrossConnect:
             ],
             do_assert=False,
         )
-
         assert status == "SAI_STATUS_ITEM_ALREADY_EXISTS", f"Reusing port {oid_1a} expected ITEM_ALREADY_EXISTS, got {status}"
 
         npu.remove(xc_oid)
@@ -254,20 +230,18 @@ OCS_BULK_PORTS = [
     ("5B", "SAI_OCS_PORT_OVERRIDE_STATE_NORMAL"),
 ]
 
-
 OCS_BULK_CROSS_CONNECTS = [
     ("1A", "1B"),
     ("2A", "2B"),
     ("3A", "3B"),
 ]
 
-
 class TestOcsPortBulk:
 
     def test_ocs_port_bulk_create(self, npu):
         attrs = [
             [
-                "SAI_OCS_PORT_ATTR_NAME", encode_u8_list(name),
+                "SAI_OCS_PORT_ATTR_NAME", npu.str_to_u8list(name),
                 "SAI_OCS_PORT_ATTR_OVERRIDE_STATE", state,
             ]
             for name, state in OCS_BULK_PORTS
@@ -279,7 +253,6 @@ class TestOcsPortBulk:
             attrs,
             obj_count=len(attrs),
         )
-
         assert status == "SAI_STATUS_SUCCESS"
         assert all(s == "SAI_STATUS_SUCCESS" for s in entry_status)
         assert len(oids) == len(OCS_BULK_PORTS)
@@ -288,7 +261,7 @@ class TestOcsPortBulk:
             assert oid != "oid:0x0", f"Failed to bulk create OCS port {name}"
 
             result = npu.get(oid, ["SAI_OCS_PORT_ATTR_NAME"]).value()
-            assert result == encode_u8_list(name), \
+            assert result == npu.str_to_u8list(name), \
                 f"OCS port name mismatch for {name}: {result}"
 
             result = npu.get(oid, ["SAI_OCS_PORT_ATTR_OPER_STATUS"]).value()
@@ -341,4 +314,3 @@ class TestOcsPortBulk:
                 "SAI_OCS_PORT_STATUS_BLOCKED"
             assert npu.get(ports[name_b], ["SAI_OCS_PORT_ATTR_OPER_STATUS"]).value() == \
                 "SAI_OCS_PORT_STATUS_BLOCKED"
-
