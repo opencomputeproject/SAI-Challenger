@@ -128,8 +128,21 @@ class TestIngressACL:
         ]
         for field in match:
             if field[0] == "SAI_ACL_ENTRY_ATTR_FIELD_ACL_RANGE_TYPE":
-                # TODO: Create SaiObjType.ACL_RANGE object, append field to @entry_attrs
-                continue
+                # Define parameters for the port range configuration
+                acl_range_attrs = [
+                    npu.Attribute(SAI_ACL_RANGE_ATTR_TYPE, SAI_ACL_RANGE_TYPE_L4_SRC_PORT_RANGE),
+                    npu.Attribute(SAI_ACL_RANGE_ATTR_LIMIT, npu.Value(min=8000, max=9000))
+                ]
+                # Create the mock ACL_RANGE object using the npu client client
+                acl_range_oid = npu.create(SAI_OBJECT_TYPE_ACL_RANGE, acl_range_attrs)
+                assert acl_range_oid is not None, "Failed to create SaiObjType.ACL_RANGE object"
+                
+                # Register the object in acl_state so the framework cleans it up automatically
+                acl_state["entries"].append(acl_range_oid)
+                
+                # Append the field type and value to match the surrounding test format expectation
+                entry_attrs.append("SAI_ACL_ENTRY_ATTR_FIELD_ACL_RANGE_TYPE")
+                entry_attrs.append(acl_range_oid)
             else:
                 entry_attrs.append(field[0])
                 entry_attrs.append(field[1] + "&mask:" + field[2])
