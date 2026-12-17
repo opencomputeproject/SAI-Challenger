@@ -31,6 +31,19 @@ def ensure_port_serdes(npu, port_oid):
     return create_port_serdes(npu, port_oid), True
 
 
+def restore_port_serdes_presence(npu, port_oid, had_serdes):
+    """Restore whether the port had a SerDes before a test (new OID is fine if one existed)."""
+    current = port_serdes_id(npu, port_oid)
+    if had_serdes:
+        if current == NULL_OID:
+            create_port_serdes(npu, port_oid)
+        return
+
+    if current != NULL_OID:
+        status = npu.remove(current, do_assert=False)
+        assert status == "SAI_STATUS_SUCCESS"
+
+
 @pytest.fixture
 def port_serdes_oid(npu):
     serdes_oid, created = ensure_port_serdes(npu, npu.port_oids[0])
@@ -72,23 +85,27 @@ def test_initial_port_serdes_id(npu):
 
 def test_recreate_port_serdes(npu):
     port_oid = npu.port_oids[0]
-    existing = port_serdes_id(npu, port_oid)
-    if existing != NULL_OID:
-        assert npu.get(existing, ["SAI_PORT_SERDES_ATTR_PORT_ID"]).oid() == port_oid
-        assert npu.get(port_oid, ["SAI_PORT_ATTR_PORT_SERDES_ID"]).oid() == existing
-        status = npu.remove(existing, do_assert=False)
-        assert status == "SAI_STATUS_SUCCESS"
-        assert port_serdes_id(npu, port_oid) == NULL_OID
-
-    serdes_oid = create_port_serdes(npu, port_oid)
+    had_serdes = port_serdes_id(npu, port_oid) != NULL_OID
     try:
-        assert npu.get(serdes_oid, ["SAI_PORT_SERDES_ATTR_PORT_ID"]).oid() == port_oid
-        assert npu.get(port_oid, ["SAI_PORT_ATTR_PORT_SERDES_ID"]).oid() == serdes_oid
-    finally:
-        status = npu.remove(serdes_oid, do_assert=False)
-        assert status == "SAI_STATUS_SUCCESS"
+        existing = port_serdes_id(npu, port_oid)
+        if existing != NULL_OID:
+            assert npu.get(existing, ["SAI_PORT_SERDES_ATTR_PORT_ID"]).oid() == port_oid
+            assert npu.get(port_oid, ["SAI_PORT_ATTR_PORT_SERDES_ID"]).oid() == existing
+            status = npu.remove(existing, do_assert=False)
+            assert status == "SAI_STATUS_SUCCESS"
+            assert port_serdes_id(npu, port_oid) == NULL_OID
 
-    assert port_serdes_id(npu, port_oid) == NULL_OID
+        serdes_oid = create_port_serdes(npu, port_oid)
+        try:
+            assert npu.get(serdes_oid, ["SAI_PORT_SERDES_ATTR_PORT_ID"]).oid() == port_oid
+            assert npu.get(port_oid, ["SAI_PORT_ATTR_PORT_SERDES_ID"]).oid() == serdes_oid
+        finally:
+            status = npu.remove(serdes_oid, do_assert=False)
+            assert status == "SAI_STATUS_SUCCESS"
+
+        assert port_serdes_id(npu, port_oid) == NULL_OID
+    finally:
+        restore_port_serdes_presence(npu, port_oid, had_serdes)
 
 
 def test_create_port_serdes_without_port_id(npu):
@@ -115,8 +132,10 @@ def test_create_port_serdes_with_invalid_port_id(npu):
 def test_create_second_serdes_for_same_port(npu):
     port_oid = npu.port_oids[0]
     first_serdes_oid = port_serdes_id(npu, port_oid)
+    first_created = False
     if first_serdes_oid == NULL_OID:
         first_serdes_oid = create_port_serdes(npu, port_oid)
+        first_created = True
 
     status = None
     second_serdes_oid = None
@@ -131,12 +150,13 @@ def test_create_second_serdes_for_same_port(npu):
     finally:
         if status == "SAI_STATUS_SUCCESS" and second_serdes_oid is not None:
             npu.remove(second_serdes_oid, do_assert=False)
-        npu.remove(first_serdes_oid)
+        if first_created:
+            npu.remove(first_serdes_oid, do_assert=False)
 
     if status == "SAI_STATUS_SUCCESS" and npu.libsaivs:
         pytest.xfail("saivs allows a second PORT_SERDES for the same port")
     assert status == "SAI_STATUS_OBJECT_IN_USE"
-    assert port_serdes_id(npu, port_oid) == NULL_OID
+    assert port_serdes_id(npu, port_oid) == first_serdes_oid
 
 
 def test_set_port_id_after_serdes_create(npu):
@@ -212,14 +232,14 @@ def test_remove_port_referenced_by_serdes(npu):
     port_oid = npu.create(SaiObjType.PORT, port_attrs)
 
     serdes_oid = port_serdes_id(npu, port_oid)
-    status = None
+    remove_status = None
     try:
         if serdes_oid == NULL_OID:
             serdes_oid = create_port_serdes(npu, port_oid)
-        status = npu.remove(port_oid, do_assert=False)
+        remove_status = npu.remove(port_oid, do_assert=False)
     finally:
         if serdes_oid != NULL_OID:
-            npu.remove(serdes_oid, do_assert=False)
-        npu.remove(port_oid, do_assert=False)
+            assert npu.remove(serdes_oid, do_assert=False) == "SAI_STATUS_SUCCESS"
+        assert npu.remove(port_oid, do_assert=False) == "SAI_STATUS_SUCCESS"
 
-    assert status == "SAI_STATUS_OBJECT_IN_USE"
+    assert remove_status == "SAI_STATUS_OBJECT_IN_USE"
