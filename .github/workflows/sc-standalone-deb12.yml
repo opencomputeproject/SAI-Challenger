@@ -84,7 +84,7 @@ jobs:
     - name: Run sairedis tests
       run: ./exec.sh --no-tty pytest --testbed=saivs_standalone -v -k "test_sairec"
     - name: Run unit tests
-      run: ./exec.sh --no-tty pytest --testbed=saivs_standalone -v ut/test_acl_ut.py ut/test_bridge_ut.py ut/test_vrf_ut.py ut/test_port_ut.py ut/test_fdb_ut.py ut/test_lag_ut.py
+      run: ./exec.sh --no-tty pytest --testbed=saivs_standalone -v ut/test_acl_ut.py ut/test_bridge_ut.py ut/test_vrf_ut.py ut/test_port_ut.py ut/test_port_serdes_ut.py ut/test_fdb_ut.py ut/test_lag_ut.py
     - name: Run unit tests
       run: ./exec.sh --no-tty pytest --testbed=saivs_standalone -v -k "test_switch_ut and not sai_map_list_t"
     - name: Run data-driven tests
@@ -102,7 +102,7 @@ jobs:
     - name: Run ZMQ tests
       run: ./exec.sh --no-tty -s zmq pytest --testbed=saivs_standalone_zmq -v test_l2_basic.py
     - name: Run ZMQ unit tests
-      run: ./exec.sh --no-tty -s zmq pytest --testbed=saivs_standalone_zmq -v ut/test_acl_ut.py ut/test_bridge_ut.py ut/test_vrf_ut.py ut/test_port_ut.py ut/test_fdb_ut.py ut/test_lag_ut.py
+      run: ./exec.sh --no-tty -s zmq pytest --testbed=saivs_standalone_zmq -v ut/test_acl_ut.py ut/test_bridge_ut.py ut/test_vrf_ut.py ut/test_port_ut.py ut/test_port_serdes_ut.py ut/test_fdb_ut.py ut/test_lag_ut.py
     
     - name: Build standalone docker image with SAI thrift
       run: ./build.sh -i standalone -s thrift -o deb12

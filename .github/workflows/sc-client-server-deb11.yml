@@ -181,7 +181,7 @@ jobs:
     - name: Run get availability test cases
       run: ./exec.sh --no-tty -i client pytest --testbed=saivs_client_server -v test_get_availability.py
     - name: Run unit tests
-      run: ./exec.sh --no-tty -i client pytest --testbed=saivs_client_server -v ut/test_acl_ut.py ut/test_bridge_ut.py ut/test_vrf_ut.py ut/test_port_ut.py ut/test_fdb_ut.py ut/test_lag_ut.py
+      run: ./exec.sh --no-tty -i client pytest --testbed=saivs_client_server -v ut/test_acl_ut.py ut/test_bridge_ut.py ut/test_vrf_ut.py ut/test_port_ut.py ut/test_port_serdes_ut.py ut/test_fdb_ut.py ut/test_lag_ut.py
     - name: Run unit tests
       run: ./exec.sh --no-tty -i client pytest --testbed=saivs_client_server -v -k \
            "test_switch_ut and not sai_map_list_t"
