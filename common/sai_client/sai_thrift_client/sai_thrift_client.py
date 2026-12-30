@@ -24,7 +24,7 @@ class SaiThriftClient(SaiClient):
         self.rec2vid = {}
         ThriftConverter.generate_metadata()
         # We need it here to make SAI CLI work for Thrift RPC
-        if self.config['saivs'] is "True":
+        if self.config['saivs']:
             self.assert_process_running("6379", self.config['ip'], "Redis server has not started yet...")
         self.assert_process_running(self.config['port'], self.config['ip'], "Saiserver has not started yet...")
         self.thrift_transport = TSocket.TSocket(self.config['ip'], self.config['port'])
