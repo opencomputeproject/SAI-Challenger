@@ -49,7 +49,13 @@ class SaiRedisClient(SaiClient):
 
         self.is_dut_mbr = cfg.get("mode") is not None
 
-        self.r = redis.Redis(host=self.server_ip, port=self.port, db=self.asic_db)
+        # redis-py 6 retries ConnectionError by default. After SHUTDOWN that
+        # retry would stop the Redis process supervisord has just restarted.
+        redis_kwargs = {}
+        if hasattr(redis, "retry") and hasattr(redis, "backoff"):
+            redis_kwargs["retry"] = redis.retry.Retry(redis.backoff.NoBackoff(), 0)
+
+        self.r = redis.Redis(host=self.server_ip, port=self.port, db=self.asic_db, **redis_kwargs)
         self.loglevel_db = redis.Redis(host=self.server_ip, port=self.port, db=3)
         self.counters_db = redis.Redis(host=self.server_ip, port=self.port, db=2, decode_responses=True)
         self.flex_counter_db = redis.Redis(host=self.server_ip, port=self.port, db=5, decode_responses=True)
@@ -860,16 +866,19 @@ class SaiRedisClient(SaiClient):
         return rid
 
     def __check_syncd_running(self):
-        if self.asic_db == 1:
-            numsub = self.r.execute_command('PUBSUB', 'NUMSUB', 'ASIC_STATE_CHANNEL')
+        try:
+            if self.asic_db == 1:
+                numsub = self.r.execute_command('PUBSUB', 'NUMSUB', 'ASIC_STATE_CHANNEL')
+                if numsub[1] >= 1:
+                    # SONiC 202111 or older detected
+                    return "ASIC_STATE_CHANNEL"
+            numsub = self.r.execute_command('PUBSUB', 'NUMSUB', f'ASIC_STATE_CHANNEL@{self.asic_db}')
             if numsub[1] >= 1:
-                # SONiC 202111 or older detected
-                return "ASIC_STATE_CHANNEL"
-        numsub = self.r.execute_command('PUBSUB', 'NUMSUB', f'ASIC_STATE_CHANNEL@{self.asic_db}')
-        if numsub[1] >= 1:
-            # SONiC 202205 or newer detected
-            return f"ASIC_STATE_CHANNEL@{self.asic_db}"
-        return None
+                # SONiC 202205 or newer detected
+                return f"ASIC_STATE_CHANNEL@{self.asic_db}"
+            return None
+        except redis.ConnectionError:
+            return None
 
     def __assert_syncd_running(self, tout=120):
         for i in range(tout + 1):
