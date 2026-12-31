@@ -5,7 +5,7 @@ on:
     types: [ opened, synchronize, reopened ]
     branches: [ "**" ]
     paths:
-      - '.github/workflows/sc-standalone-vpp-deb-13.yml'
+      - '.github/workflows/sc-standalone-vpp-deb13.yml'
       - 'dockerfiles/trixie/Dockerfile'
       - 'npu/vpp/**'
       - 'common/**'
@@ -21,27 +21,53 @@ on:
       - '.dockerignore'
       - 'sai.env'
 
+env:
+  DOCKER_BASE: 'dockerfiles/trixie/Dockerfile'
+  DOCKER_VPP: 'npu/vpp/saivpp/Dockerfile'
+  DOCKER_VPP_CONFIGS: 'npu/vpp/saivpp/configs'
+  VPP_IMAGE: 0
+
 jobs:
   build-sc-standalone-vpp:
     name: Build SAI Challenger VPP standalone image
     runs-on: ubuntu-24.04
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
 
       - name: Update submodules
         run: git submodule update --init
 
+      - name: Check what files were updated
+        id: check_changes
+        run: |
+          echo 'changed_files<<EOF' >> $GITHUB_OUTPUT
+          echo "$(git diff --name-only HEAD~1)" >> $GITHUB_OUTPUT
+          echo 'EOF' >> $GITHUB_OUTPUT
+
+      - name: Check what Docker images have to be rebuild
+        run: |
+          for file in "$DOCKER_BASE" "$DOCKER_VPP" "sai.env"; do
+            if [[ "${{ steps.check_changes.outputs.changed_files }}" == *"$file"* ]]; then
+              echo "VPP_IMAGE=1" >> $GITHUB_ENV
+            fi
+          done
+          if [[ "${{ steps.check_changes.outputs.changed_files }}" == *"$DOCKER_VPP_CONFIGS"* ]]; then
+            echo "VPP_IMAGE=1" >> $GITHUB_ENV
+          fi
+
       - name: Build VPP standalone Docker image
         run: ./build.sh -a vpp -t saivpp -o trixie
+        if: ${{ env.VPP_IMAGE == '1' }}
 
       - name: Start SAI-C in VPP standalone mode
         run: ./run.sh -a vpp -t saivpp -p -o trixie
 
       - name: Update SAI-C package
         run: ./exec.sh -a vpp -t saivpp --no-tty pip3 install /sai-challenger/common /sai-challenger
+        if: ${{ env.VPP_IMAGE == '0' }}
 
       - name: Run basic L2 tests
         run: ./exec.sh -a vpp -t saivpp --no-tty pytest --testbed=saivpp_standalone -v test_l2_basic.py -k "not test_l2_lag and not test_l2_lag_hash_seed"
